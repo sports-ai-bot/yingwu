@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>鹦鹉语十级 - 互动翻译官</title>
+    <!-- 引入 Tailwind CSS 用于美化界面 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 React 和 ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- 引入 Babel 用于解析 JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        /* 一些自定义动画 */
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(-5%); }
+            50% { transform: translateY(5%); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 2s infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 2s infinite;
+        }
+        body {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // 图标组件 (SVG)
+        const Icons = {
+            Mic: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>,
+            MicOff: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>,
+            Camera: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>,
+            Activity: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+            Heart: ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>,
+            AlertTriangle: ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
+            Volume2: ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>,
+            Info: ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
+            ChevronDown: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>,
+            ChevronUp: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>,
+            PlayCircle: ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>,
+            Sparkles: ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M9 5H5"/><path d="M19 15v4"/><path d="M23 17h-4"/></svg>,
+            Bell: ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        };
+
+        function ParrotApp() {
+            const [isListening, setIsListening] = useState(false);
+            const [isSimulating, setIsSimulating] = useState(false);
+            const [cameraEnabled, setCameraEnabled] = useState(false);
+            const [translation, setTranslation] = useState({ text: "点击麦克风开始...", mood: "neutral", icon: <Icons.Activity /> });
+            const [volumeLevel, setVolumeLevel] = useState(0);
+            const [history, setHistory] = useState([]);
+            const [showTips, setShowTips] = useState(false);
+            
+            const audioContextRef = useRef(null);
+            const analyserRef = useRef(null);
+            const dataArrayRef = useRef(null);
+            const sourceRef = useRef(null);
+            const animationRef = useRef(null);
+            const simulationIntervalRef = useRef(null);
+            const lastTranslationTime = useRef(0);
+            const videoRef = useRef(null);
+            const streamRef = useRef(null);
+
+            useEffect(() => {
+                return () => stopListening();
+            }, []);
+
+            const startListening = async () => {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: true, 
+                        video: { facingMode: "environment" } 
+                    });
+                    
+                    streamRef.current = stream;
+                    setCameraEnabled(true);
+
+                    // 处理视频
+                    if (videoRef.current) {
+                        videoRef.current.srcObject = stream;
+                    }
+
+                    // 处理音频
+                    audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+                    analyserRef.current = audioContextRef.current.createAnalyser();
+                    analyserRef.current.fftSize = 256;
+                    
+                    sourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
+                    sourceRef.current.connect(analyserRef.current);
+                    
+                    const bufferLength = analyserRef.current.frequencyBinCount;
+                    dataArrayRef.current = new Uint8Array(bufferLength);
+                    
+                    setIsListening(true);
+                    setIsSimulating(false);
+                    analyzeAudio();
+                } catch (err) {
+                    console.warn("设备访问失败，切换模拟模式:", err);
+                    startSimulation();
+                }
+            };
+
+            const startSimulation = () => {
+                setIsListening(true);
+                setIsSimulating(true);
+                setCameraEnabled(false);
+                setTranslation({ text: "演示模式：正在模拟分析...", mood: "neutral", icon: <Icons.Activity /> });
+                
+                simulationIntervalRef.current = setInterval(() => {
+                    const time = Date.now() / 1000;
+                    const base = (Math.sin(time * 2) + 1) * 30;
+                    const noise = Math.random() * 40;
+                    const simulatedVolume = Math.min(Math.max(base + noise, 0), 100);
+                    setVolumeLevel(simulatedVolume);
+                    
+                    const now = Date.now();
+                    if (simulatedVolume > 20 && now - lastTranslationTime.current > 2500) {
+                        translateSound(simulatedVolume);
+                        lastTranslationTime.current = now;
+                    }
+                }, 100);
+            };
+
+            const stopListening = () => {
+                if (streamRef.current) {
+                    streamRef.current.getTracks().forEach(track => track.stop());
+                    streamRef.current = null;
+                }
+                if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+                    audioContextRef.current.close();
+                }
+                if (animationRef.current) {
+                    cancelAnimationFrame(animationRef.current);
+                }
+                if (simulationIntervalRef.current) {
+                    clearInterval(simulationIntervalRef.current);
+                    simulationIntervalRef.current = null;
+                }
+
+                setIsListening(false);
+                setIsSimulating(false);
+                setCameraEnabled(false);
+                setVolumeLevel(0);
+                setTranslation({ text: "已暂停，准备就绪", mood: "neutral", icon: <Icons.Activity /> });
+            };
+
+            const analyzeAudio = () => {
+                if (!analyserRef.current) return;
+                animationRef.current = requestAnimationFrame(analyzeAudio);
+                analyserRef.current.getByteFrequencyData(dataArrayRef.current);
+
+                let sum = 0;
+                for (let i = 0; i < dataArrayRef.current.length; i++) {
+                    sum += dataArrayRef.current[i];
+                }
+                const average = (sum / dataArrayRef.current.length) / 255 * 100 * 3;
+                setVolumeLevel(Math.min(average, 100));
+
+                const now = Date.now();
+                if (average > 10 && now - lastTranslationTime.current > 2000) {
+                    translateSound(average);
+                    lastTranslationTime.current = now;
+                }
+            };
+
+            const translateSound = (level) => {
+                let newTranslation = {};
+                const happyPhrases = ["舒服~好舒服~ (注意看有没有磨牙)", "这瓜子真香！", "我在唱歌，好听吗？", "咯吱咯吱...", "我现在很有安全感"];
+                const callPhrases = ["铲屎的你去哪了！", "快看我！(脖子伸长了吗？)", "嘿！有人在吗？", "我在叫你呢！", "啾！啾！(是在找同伴吗？)"];
+                const angryPhrases = ["走开！别碰我！(小心被咬)", "吓死宝宝了！(羽毛紧贴了吗？)", "我很烦躁！", "别惹我！", "啊！！！(这是警告)"];
+
+                if (level > 10 && level < 40) {
+                    const text = happyPhrases[Math.floor(Math.random() * happyPhrases.length)];
+                    newTranslation = { text: text, mood: "happy", icon: <Icons.Heart className="text-pink-500" /> };
+                } else if (level >= 40 && level < 70) {
+                    const text = callPhrases[Math.floor(Math.random() * callPhrases.length)];
+                    newTranslation = { text: text, mood: "calling", icon: <Icons.Volume2 className="text-blue-500" /> };
+                } else if (level >= 70) {
+                    const text = angryPhrases[Math.floor(Math.random() * angryPhrases.length)];
+                    newTranslation = { text: text, mood: "angry", icon: <Icons.AlertTriangle className="text-red-500" /> };
+                }
+
+                if (newTranslation.text) {
+                    setTranslation(newTranslation);
+                    setHistory(prev => [{...newTranslation, time: new Date().toLocaleTimeString()}, ...prev].slice(0, 5));
+                }
+            };
+
+            const playMimicSound = (type) => {
+                try {
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const osc = ctx.createOscillator();
+                    const gainNode = ctx.createGain();
+
+                    osc.connect(gainNode);
+                    gainNode.connect(ctx.destination);
+
+                    const now = ctx.currentTime;
+
+                    if (type === 'whistle') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(1200, now);
+                        osc.frequency.exponentialRampToValueAtTime(2000, now + 0.2);
+                        osc.frequency.exponentialRampToValueAtTime(1000, now + 0.4);
+                        gainNode.gain.setValueAtTime(0.5, now);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                        osc.start(now);
+                        osc.stop(now + 0.4);
+                    } else if (type === 'wolf_whistle') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(800, now);
+                        osc.frequency.linearRampToValueAtTime(2000, now + 0.3);
+                        osc.frequency.setValueAtTime(2000, now + 0.35);
+                        osc.frequency.linearRampToValueAtTime(800, now + 0.6);
+                        gainNode.gain.setValueAtTime(0.5, now);
+                        gainNode.gain.linearRampToValueAtTime(0.5, now + 0.5);
+                        gainNode.gain.linearRampToValueAtTime(0.01, now + 0.6);
+                        osc.start(now);
+                        osc.stop(now + 0.6);
+                    } else if (type === 'squeak') {
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(2500, now);
+                        osc.frequency.exponentialRampToValueAtTime(3000, now + 0.1);
+                        gainNode.gain.setValueAtTime(0.2, now);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                    } else if (type === 'ding') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(1500, now);
+                        osc.frequency.exponentialRampToValueAtTime(1000, now + 0.5);
+                        gainNode.gain.setValueAtTime(0.3, now);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                        osc.start(now);
+                        osc.stop(now + 0.5);
+                    } else if (type === 'click') {
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(800, now);
+                        osc.frequency.exponentialRampToValueAtTime(100, now + 0.05);
+                        gainNode.gain.setValueAtTime(0.5, now);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                        osc.start(now);
+                        osc.stop(now + 0.05);
+                    }
+                } catch (e) {
+                    console.error("Audio error", e);
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-900 flex flex-col items-center font-sans text-gray-100 pb-20 relative overflow-hidden select-none">
+                    
+                    {/* 头部 */}
+                    <header className="w-full max-w-md flex justify-between items-center p-4 z-20 bg-gradient-to-b from-black/50 to-transparent absolute top-0 left-0 right-0 mx-auto">
+                        <h1 className="text-xl font-bold text-white flex items-center gap-2 drop-shadow-md">
+                            🦜 鹦鹉语十级
+                        </h1>
+                        <div className="bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-medium text-white shadow-sm flex items-center gap-1 border border-white/10">
+                            {cameraEnabled ? <Icons.Camera /> : (isSimulating ? <Icons.Activity /> : <Icons.MicOff />)}
+                            <span>{cameraEnabled ? "实景拍摄" : (isSimulating ? "模拟模式" : "就绪")}</span>
+                        </div>
+                    </header>
+
+                    {/* 核心视图区 */}
+                    <main className="w-full max-w-md flex-1 relative flex flex-col bg-black">
+                        <div className="absolute inset-0 overflow-hidden">
+                            {cameraEnabled ? (
+                                <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+                            ) : (
+                                <div className="w-full h-full flex flex-col items-center justify-center bg-gray-800 text-gray-500">
+                                    <div className="w-40 h-40 rounded-full bg-gray-700/50 flex items-center justify-center mb-4">
+                                        <span className="text-6xl">{isSimulating ? "🦜" : "📷"}</span>
+                                    </div>
+                                    <p className="text-sm">{isSimulating ? "模拟数据演示中..." : "点击下方按钮开始"}</p>
+                                </div>
+                            )}
+                            
+                            {/* 波形覆盖层 */}
+                            <div className="absolute bottom-0 left-0 w-full h-32 bg-gradient-to-t from-black/90 to-transparent flex items-end justify-center pb-8 px-4 pointer-events-none">
+                                <div className="flex items-end gap-1 h-16 w-full justify-center opacity-80">
+                                    {[...Array(20)].map((_, i) => (
+                                        <div key={i} className="w-2 bg-green-400 rounded-t-full transition-all duration-75"
+                                            style={{ 
+                                                height: `${Math.max(5, volumeLevel * (Math.sin(i) + 1.5) * 0.8)}%`,
+                                                opacity: Math.min(1, volumeLevel / 20 + 0.3)
+                                            }}></div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 翻译浮窗 */}
+                        <div className="absolute top-20 left-4 right-4 z-10">
+                            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-4 border border-white/10 shadow-2xl transition-all duration-300">
+                                <div className="flex items-start gap-3">
+                                    <div className={`p-3 rounded-xl ${
+                                        translation.mood === 'happy' ? 'bg-pink-500/20 text-pink-400' : 
+                                        translation.mood === 'angry' ? 'bg-red-500/20 text-red-400' : 
+                                        translation.mood === 'calling' ? 'bg-blue-500/20 text-blue-400' : 'bg-gray-500/20 text-gray-400'
+                                    }`}>
+                                        {translation.mood === 'happy' ? <Icons.Heart className="animate-pulse"/> : 
+                                         translation.mood === 'angry' ? <Icons.AlertTriangle className="animate-bounce"/> : 
+                                         translation.mood === 'calling' ? <Icons.Volume2 className="animate-pulse"/> : <Icons.Activity />}
+                                    </div>
+                                    <div className="flex-1">
+                                        <h2 className="text-lg font-bold text-white leading-tight min-h-[1.5rem] drop-shadow-md">
+                                            {translation.text}
+                                        </h2>
+                                        <p className="text-xs text-gray-300 mt-1 flex items-center gap-1">
+                                            {isListening ? <><span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span> 正在分析...</> : "暂停中"}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 主控按钮 */}
+                        <div className="absolute bottom-10 w-full px-6 flex justify-center z-20">
+                            <button onClick={isListening ? stopListening : startListening}
+                                className={`w-20 h-20 rounded-full flex items-center justify-center shadow-2xl border-4 transition-all transform active:scale-95 ${
+                                    isListening 
+                                        ? 'bg-red-500 border-red-300 text-white animate-pulse-ring' 
+                                        : 'bg-white border-green-200 text-green-600 hover:scale-105'
+                                }`}>
+                                {isListening ? <Icons.MicOff /> : <Icons.Mic />}
+                            </button>
+                        </div>
+                    </main>
+
+                    {/* 功能面板 */}
+                    <div className="w-full max-w-md bg-gray-900 z-10 rounded-t-3xl -mt-6 pt-8 px-4 pb-8 border-t border-gray-800 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
+                        
+                        <button onClick={() => setShowTips(!showTips)}
+                            className="w-full flex items-center justify-between px-4 py-3 bg-gray-800 rounded-xl mb-6 text-gray-300 hover:bg-gray-700 transition-colors border border-gray-700">
+                            <span className="flex items-center gap-2 text-sm font-medium"><Icons.Info className="text-blue-400"/> 肢体语言参考</span>
+                            {showTips ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
+                        </button>
+
+                        {showTips && (
+                            <div className="mb-6 bg-gray-800/50 rounded-xl p-4 text-sm border border-gray-700 animate-fade-in">
+                                <div className="space-y-4">
+                                    <div className="flex gap-3">
+                                        <span className="text-2xl">🥰</span>
+                                        <div>
+                                            <p className="text-pink-400 font-bold text-xs uppercase">开心/放松</p>
+                                            <p className="text-gray-400 text-xs">单脚站立、磨牙声、炸毛变蓬松。</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex gap-3">
+                                        <span className="text-2xl">😡</span>
+                                        <div>
+                                            <p className="text-red-400 font-bold text-xs uppercase">生气/防御</p>
+                                            <p className="text-gray-400 text-xs">身体压低、张嘴哈气、羽毛紧贴。</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 flex items-center gap-2 pl-1">
+                            <Icons.PlayCircle className="w-4 h-4" /> 互动音效
+                        </h3>
+                        <div className="grid grid-cols-4 gap-3">
+                            <button onClick={() => playMimicSound('wolf_whistle')} className="aspect-square flex flex-col items-center justify-center bg-yellow-500/10 rounded-2xl hover:bg-yellow-500/20 text-yellow-500 transition-colors border border-yellow-500/20 active:scale-95">
+                                <Icons.Sparkles className="mb-1 w-6 h-6"/>
+                                <span className="text-[10px]">流氓哨</span>
+                            </button>
+                            <button onClick={() => playMimicSound('squeak')} className="aspect-square flex flex-col items-center justify-center bg-orange-500/10 rounded-2xl hover:bg-orange-500/20 text-orange-500 transition-colors border border-orange-500/20 active:scale-95">
+                                <Icons.Activity className="mb-1 w-6 h-6"/>
+                                <span className="text-[10px]">惨叫鸡</span>
+                            </button>
+                            <button onClick={() => playMimicSound('ding')} className="aspect-square flex flex-col items-center justify-center bg-purple-500/10 rounded-2xl hover:bg-purple-500/20 text-purple-500 transition-colors border border-purple-500/20 active:scale-95">
+                                <Icons.Bell className="mb-1 w-6 h-6"/>
+                                <span className="text-[10px]">门铃声</span>
+                            </button>
+                            <button onClick={() => playMimicSound('click')} className="aspect-square flex flex-col items-center justify-center bg-pink-500/10 rounded-2xl hover:bg-pink-500/20 text-pink-500 transition-colors border border-pink-500/20 active:scale-95">
+                                <Icons.Heart className="mb-1 w-6 h-6"/>
+                                <span className="text-[10px]">啵啵</span>
+                            </button>
+                        </div>
+
+                        {history.length > 0 && (
+                            <div className="mt-6 pt-6 border-t border-gray-800">
+                                <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 pl-1">翻译历史</h3>
+                                <div className="space-y-2">
+                                    {history.slice(0,3).map((item, index) => (
+                                        <div key={index} className="flex justify-between items-center text-xs text-gray-400 bg-gray-800/30 p-2 rounded-lg">
+                                            <span className="truncate max-w-[70%] text-gray-300">{item.text}</span>
+                                            <span className="opacity-50">{item.time}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ParrotApp />);
+    </script>
+</body>
+</html>
